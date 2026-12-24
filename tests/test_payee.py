@@ -1,0 +1,167 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).parents[1]
+sys.path.insert(0, str(ROOT / "skills/check-payee/scripts"))
+import payee  # noqa: E402
+
+# Published sample numbers, not real accounts.
+GB, DE, PT = "GB29 NWBK 6016 1331 9268 19", "DE89370400440532013000", "PT50000201231234567890154"
+MZ = "MZ59000301080016367102371"
+
+
+def case(new=None, **known):
+    old = {"name": "Acme Tools GmbH", "country": "DE", "emails": ["ana@acmetools.example"], "accounts": [{"account": DE}]}
+    fresh = {"name": "ACME Tools", "account": DE, "sender": "ana@acmetools.example"}
+    return payee.review({"known": {**old, **known}, "new": {**fresh, **(new or {})}})
+
+
+class Numbers(unittest.TestCase):
+    def faults(self, **details):
+        return payee.check_account(details)[2]
+
+    def test_good_numbers(self):
+        for details in ({"account": GB}, {"account": DE}, {"account": PT}, {"account": MZ},
+                        {"account": PT[4:], "bank_country": "PT"}, {"account": MZ[4:], "bank_country": "MZ"},
+                        {"account": GB, "bic": "NWBKGB2L"}, {"account": GB, "bic": "NWBKJE2L"},
+                        {"account": "123456789", "routing": "021000021", "bank_country": "US"}):
+            self.assertEqual(self.faults(**details), [], details)
+
+    def test_every_single_digit_typo_is_caught(self):
+        for i in range(4, len(DE)):
+            wrong = DE[:i] + str((int(DE[i]) + 1) % 10) + DE[i + 1:]
+            self.assertTrue(self.faults(account=wrong), wrong)
+
+    def test_faults(self):
+        for details, expected in (({"account": DE[:-1]}, "characters"), ({"account": PT[4:-1] + "5", "bank_country": "PT"}, "NIB"),
+                                  ({"account": GB, "bank_country": "DE"}, "said to be in"),
+                                  ({"account": GB, "bic": "DEUTDEFF"}, "SWIFT code belongs"), ({"account": GB, "bic": "ABC"}, "shape"),
+                                  ({"account": "1", "routing": "021000022", "bank_country": "US"}, "routing"), ({}, "no account")):
+            self.assertTrue(any(expected in f for f in self.faults(**details)), expected)
+
+
+class Domains(unittest.TestCase):
+    def test_lookalikes(self):
+        for real, fake in (("acmetools.example", "acrnetools.example"), ("acmetools.example", "acmetool.example"), ("acmetools.example", "acmetools.test"),
+                           ("acmetools.example", "acme-tools.example"), ("acmetools.example", "acmetools-billing.example"),
+                           ("acmetools.example", "acmetools.example.pay-now.test"), ("acmetools.example", "acmetoosl.example"),
+                           ("acmetools.example", "аcmetools.example"), ("exemplo-solar-zz.co.mz", "exemplo-s0lar-zz.co.mz"), ("exemplo-solar-zz.co.mz", "exemplo-solar-zz.example")):
+            result = payee.compare_domain(fake, {real})
+            self.assertTrue(result and result[0], fake)
+
+    def test_punycode_is_decoded(self):
+        fake = "аcmetools".encode("idna").decode() + ".example"
+        self.assertTrue(payee.compare_domain(payee.domain_of("x@" + fake), {"acmetools.example"})[0])
+
+    def test_real_and_unrelated(self):
+        self.assertIsNone(payee.compare_domain("mail.acmetools.example", {"acmetools.example"}))
+        self.assertFalse(payee.compare_domain("bluewhale.example", {"acmetools.example"})[0])
+
+
+class Verdicts(unittest.TestCase):
+    def test_nothing_changed(self):
+        self.assertEqual(case()["verdict"], "SAME AS ON FILE")
+
+    def test_same_account_written_two_ways(self):
+        self.assertEqual(case({"account": MZ, "bank_country": "MZ"}, country="MZ",
+                              accounts=[{"account": MZ[4:], "bank_country": "MZ"}])["verdict"], "SAME AS ON FILE")
+
+    def test_new_account_always_means_a_call(self):
+        self.assertEqual(case({"account": "DE75512108001245126199"})["verdict"], "CALL FIRST")
+        self.assertEqual(case(accounts=[])["verdict"], "CALL FIRST")
+
+    def test_stop(self):
+        for new in ({"account": GB}, {"account": DE[:-1] + "1"}, {"sender": "ana@acmetool.example"},
+                    {"reply_to": "ana@bluewhale.example"}, {"name": "John Smith"}):
+            self.assertEqual(case(new)["verdict"], "STOP", new)
+
+    def test_another_free_mailbox_is_not_the_same_person(self):
+        result = case({"sender": "acme.tools2@gmail.example"}, emails=["acmetools@gmail.example"])
+        self.assertEqual(result["verdict"], "CALL FIRST")
+
+    def test_full_account_numbers_are_never_printed(self):
+        text = json.dumps(case({"account": GB}))
+        self.assertNotIn(payee.compact(GB), text)
+        self.assertNotIn(DE, text)
+
+    def test_never_says_safe(self):
+        self.assertNotIn("safe", json.dumps(case()).lower())
+
+    def test_command_line_takes_a_list(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "run.json"
+            path.write_text(json.dumps([{"new": {"ref": "INV 1", "account": DE}}, {"new": {"ref": "INV 2", "account": GB}}]))
+            run = subprocess.run([sys.executable, payee.__file__, "--book", Path(folder) / "book.json", "check", path], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stdout.count("CALL FIRST"), 2)
+        self.assertIn("== 2. INV 2", run.stdout)
+
+    def test_example(self):
+        data = json.loads((ROOT / "examples/payee.json").read_text(encoding="utf-8"))
+        self.assertEqual(payee.review(data)["verdict"], "STOP")
+
+
+class Book(unittest.TestCase):
+    NEW = {"name": "Acme Tools GmbH", "account": DE, "sender": "ana@acmetools.example"}
+
+    def setUp(self):
+        self.book = {"suppliers": []}
+        payee.remember(self.NEW, "called Ana on the contract number", self.book)
+
+    def verdict(self, **new):
+        return payee.review({"new": {**self.NEW, **new}}, self.book)
+
+    def test_next_invoice_is_compared_without_any_old_papers(self):
+        self.assertEqual(self.verdict()["verdict"], "SAME AS ON FILE")
+        self.assertEqual(self.verdict(account="DE75512108001245126199")["verdict"], "CALL FIRST")
+        self.assertEqual(self.verdict(account=GB)["verdict"], "STOP")
+
+    def test_supplier_is_found_by_domain_or_by_a_fake_of_it(self):
+        self.assertEqual(self.verdict(name="Other Name", account=GB)["verdict"], "STOP")
+        fake = self.verdict(name="Unknown Firm", sender="ana@acrnetools.example")
+        self.assertTrue(any("look like" in r for r in fake["red_flags"]))
+
+    def test_account_number_is_not_stored(self):
+        text = json.dumps(self.book)
+        self.assertNotIn(DE, text)
+        self.assertNotIn(DE[4:], text)
+
+    def test_iban_and_domestic_number_are_the_same_account(self):
+        book = {"suppliers": []}
+        payee.remember({"name": "Solar Mz", "account": MZ[4:], "bank_country": "MZ"}, "paid in 2025", book)
+        self.assertEqual(payee.review({"new": {"name": "Solar Mz", "account": MZ}}, book)["changes"], [])
+
+    def test_saving_twice_keeps_one_and_a_new_account_is_added(self):
+        payee.remember(self.NEW, "called again", self.book)
+        self.assertEqual(len(self.book["suppliers"][0]["accounts"]), 1)
+        payee.remember({**self.NEW, "account": GB}, "called about the move", self.book)
+        self.assertEqual(len(self.book["suppliers"][0]["accounts"]), 2)
+
+    def test_refuses_a_bad_number_or_no_reason(self):
+        with self.assertRaises(payee.InputError):
+            payee.remember({**self.NEW, "account": DE[:-1] + "1"}, "called Ana", self.book)
+        with self.assertRaises(payee.InputError):
+            payee.remember(self.NEW, "ok", self.book)
+
+    def test_command_line_round_trip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file, book = Path(folder) / "new.json", Path(folder) / "deep/book.json"
+            file.write_text(json.dumps({"new": self.NEW}))
+
+            def run(*command):
+                return subprocess.run([sys.executable, payee.__file__, "--book", book, *command], capture_output=True, text=True)
+            self.assertIn("empty", run("list").stdout)
+            self.assertEqual(run("remember", file, "--how", "called Ana").returncode, 0)
+            self.assertIn("ending 3000", run("list").stdout)
+            self.assertIn("SAME AS ON FILE", run("check", file).stdout)
+            self.assertEqual(run("forget", "acme tools").returncode, 0)
+            self.assertIn("empty", run("list").stdout)
+            self.assertEqual(run("check", Path(folder) / "none.json").returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

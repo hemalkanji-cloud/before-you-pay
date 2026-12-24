@@ -1,0 +1,14 @@
+PURCHASE ORDER
+
+Date: 14 March 2026
+Buyer: Teresa, Cereais do Pungue
+Supplier: Sr. Amadeu
+
+Goods:
+Quantity:
+Unit price:
+Total:
+Delivery place:
+Delivery date:
+Payment:
+Other terms:

@@ -1,0 +1,2 @@
+Invoice from Highveld (example), 2025-11. Paid.
+Amount: 2554.00
