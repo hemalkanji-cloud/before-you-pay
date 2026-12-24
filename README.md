@@ -45,7 +45,7 @@ And this is what comes out of it:
 | Delivery | before 20 April | **open** | #8 Marco only said "Vou confirmar com a fábrica" |
 | Warranty | 2 years, then 1 | **disputed** | #6 Dina accepted 2 years, #13 Marco changed it alone |
 
-Before Claude shows you the table, the script tests it against the chat. Every quote must exist word for word, the right person must have written it, and an agreed term needs an offer from one side and an accept from the other. The script also lists later messages that touch an agreed term, so a price that changed two weeks later is not missed, and it points out voice notes and deleted messages that nobody can read from the export.
+Before Claude shows you the table, the script tests it against the chat. Every quote must exist word for word, the right person must have written it, and an agreed term needs an offer from one side and an accept from the other. It lists every message after the offer that touches an agreed term, so a price that changed two weeks later is not missed. It also points out voice notes, calls and deleted messages that nobody can read from the export.
 
 It reads Android and iPhone exports, with the date orders used in different countries. Chats can be in any language. The labels for hidden media and deleted messages are known in English, Portuguese and Spanish.
 
@@ -87,6 +87,7 @@ So a strong model already spots most problems when the evidence is in front of i
 
 - It cannot tell who owns an account. Only a call can.
 - It cannot read voice notes, photos or deleted messages.
+- An export is a text file, and anyone can edit one. If a term matters, compare it with the chat on your phone.
 - What a chat says and what a court accepts are different things. Ask a lawyer when it matters.
 - The supplier book lives on one computer. In Claude on the web it does not last from one conversation to the next, so bring an old invoice.
 - What you give Claude is handled under your own Claude plan's privacy terms. The scripts add no other service.

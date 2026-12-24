@@ -51,15 +51,15 @@ class Domains(unittest.TestCase):
                            ("acmetools.example", "acmetools.example.pay-now.test"), ("acmetools.example", "acmetoosl.example"),
                            ("acmetools.example", "аcmetools.example"), ("exemplo-solar-zz.co.mz", "exemplo-s0lar-zz.co.mz"), ("exemplo-solar-zz.co.mz", "exemplo-solar-zz.example")):
             result = payee.compare_domain(fake, {real})
-            self.assertTrue(result and result[0], fake)
+            self.assertIn(result and result[0], ("fake", "longer"), fake)
 
     def test_punycode_is_decoded(self):
         fake = "аcmetools".encode("idna").decode() + ".example"
-        self.assertTrue(payee.compare_domain(payee.domain_of("x@" + fake), {"acmetools.example"})[0])
+        self.assertEqual(payee.compare_domain(payee.domain_of("x@" + fake), {"acmetools.example"})[0], "fake")
 
     def test_real_and_unrelated(self):
         self.assertIsNone(payee.compare_domain("mail.acmetools.example", {"acmetools.example"}))
-        self.assertFalse(payee.compare_domain("bluewhale.example", {"acmetools.example"})[0])
+        self.assertEqual(payee.compare_domain("bluewhale.example", {"acmetools.example"})[0], "other")
 
 
 class Verdicts(unittest.TestCase):
@@ -147,6 +147,59 @@ class Book(unittest.TestCase):
         with self.assertRaises(payee.InputError):
             payee.remember(self.NEW, "ok", self.book)
 
+    def save(self, **details):
+        payee.remember(details, "called them", self.book)
+
+    def look(self, **details):
+        return payee.review({"new": details}, self.book)
+
+    def test_same_number_at_another_bank_is_not_the_same_account(self):
+        self.save(name="Us Pumps", account="123456789", routing="021000021", bank_country="US")
+        self.assertNotEqual(self.look(name="Us Pumps", account="123456789", routing="011401533", bank_country="US")["verdict"],
+                            "SAME AS ON FILE")
+        self.save(name="Highveld", account="62012345678", bic="ZZZZZAJJ", bank_country="ZA")
+        self.assertEqual(self.look(name="Highveld", account="62012345678", bic="ZZZZZAJJ", bank_country="ZA")["verdict"],
+                         "SAME AS ON FILE")
+        self.assertEqual(self.look(name="Highveld", account="62012345678", bic="YYYYHKHH", bank_country="HK")["verdict"], "STOP")
+        self.assertEqual(self.look(name="Highveld", account="62012345678")["verdict"], "CALL FIRST")
+        self.save(name="Solar", account=PT)
+        self.assertEqual(self.look(name="Solar", account="MZ59" + PT[4:])["verdict"], "STOP")
+
+    def test_papers_do_not_overrule_a_confirmed_account(self):
+        result = payee.review({"known": {"accounts": [{"account": GB}]}, "new": {**self.NEW, "account": GB}}, self.book)
+        self.assertEqual(result["verdict"], "STOP")
+
+    def test_swapped_digits_with_the_same_ending_are_explained(self):
+        swapped = DE[:6] + DE[7] + DE[6] + DE[8:]
+        self.assertNotEqual(swapped, DE)
+        self.assertTrue(any("compare the full numbers" in c for c in self.verdict(account=swapped)["changes"]))
+
+    def test_going_back_to_an_older_account_means_a_call(self):
+        self.save(**{**self.NEW, "account": "DE75512108001245126199"})
+        self.assertEqual(self.verdict()["verdict"], "CALL FIRST")
+
+    def test_suppliers_who_share_a_mail_service_stay_apart(self):
+        self.save(name="Hill Joinery", account=GB, sender="example.hill.joinery@btinternet.com")
+        self.save(name="Dale Glass", account=PT, sender="example.dale.glass@btinternet.com")
+        self.save(name="Aco Forte", account=MZ, sender="a@exemplo-aco-zz.ind.br")
+        self.assertEqual(len(self.book["suppliers"]), 4)
+        self.assertEqual(self.look(name="Hill Joinery", account=PT, sender="example.hill.joinery2@btinternet.com")["verdict"], "STOP")
+        self.assertTrue(any("not in your" in n for n in self.look(name="Tubos", account=PT, sender="x@exemplo-tubos-zz.ind.br")["notes"]))
+
+    def test_supplier_is_found_by_exact_address_under_another_name(self):
+        self.save(name="Bombas Verde Lda", account=PT, sender="bombas@gmail.example")
+        result = self.look(name="Bombas Verde Mocambique", account=GB, sender="Bombas@gmail.example")
+        self.assertTrue(any("Bombas Verde Lda in your supplier book" in n for n in result["notes"]))
+
+    def test_honest_newcomer_with_a_similar_name_is_not_compared_with_the_wrong_firm(self):
+        self.save(name="Delta", account=PT, sender="a@delta.example")
+        result = self.look(name="Deltagraf", account=DE, sender="b@deltagraf.example")
+        self.assertEqual((result["verdict"], result["red_flags"]), ("CALL FIRST", []))
+
+    def test_spelling_of_accounts_and_countries(self):
+        for text in ("IBAN: " + GB, "\u200b" + GB, "iban " + GB.lower()):
+            self.assertEqual(payee.check_account({"account": text, "bank_country": "UK"})[2], [], text)
+
     def test_command_line_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:
             file, book = Path(folder) / "new.json", Path(folder) / "deep/book.json"
@@ -158,6 +211,8 @@ class Book(unittest.TestCase):
             self.assertEqual(run("remember", file, "--how", "called Ana").returncode, 0)
             self.assertIn("ending 3000", run("list").stdout)
             self.assertIn("SAME AS ON FILE", run("check", file).stdout)
+            file.write_text(json.dumps([{"new": self.NEW}, {"new": {"name": "Bad", "account": DE[:-1] + "1"}}]))
+            self.assertNotIn("Saved", run("remember", file, "--how", "called Ana").stdout)
             self.assertEqual(run("forget", "acme tools").returncode, 0)
             self.assertIn("empty", run("list").stdout)
             self.assertEqual(run("check", Path(folder) / "none.json").returncode, 2)

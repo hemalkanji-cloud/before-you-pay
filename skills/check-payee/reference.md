@@ -23,15 +23,15 @@
 
 To check several payments at once, put these objects in a list and give each `new` a `"ref"` such as the invoice number.
 
-Countries are two letter codes. For a US account add `"routing"`. Only `new` with an `account` is required. With nothing in `known` and no entry in the supplier book, the best result is `CALL FIRST`.
+Countries are two letter codes. `"routing"` is the bank or branch code where the country uses one. Give it or the `bic` whenever the account is not an IBAN, because two banks can use the same account number. Only `new` with an `account` is required. With nothing in `known` and no entry in the supplier book, the best result is `CALL FIRST`.
 
 ## The supplier book
 
 `remember` saves the `new` part of the file to `~/.before-you-pay/suppliers.json`. Use `--book PATH` before the command to keep it somewhere else, such as a shared folder.
 
-The book holds the supplier's name, country and email addresses, and for each account the last 4 characters, the bank country, the date, how it was confirmed, and a salted fingerprint. The full number is not in it. Anyone who can edit the book can change what you are compared with, so treat it like any other payment record.
+The book holds the supplier's name, country and email addresses, and for each account the last 4 characters, the bank country, the SWIFT and routing codes, the date, how it was confirmed, and a salted fingerprint. The full number is not in it. Anyone who can edit the book can change what you are compared with, so treat it like any other payment record.
 
-A supplier is found by name, by the sender's domain, or by a domain that imitates one in the book.
+A supplier is found by name, then by exact address, then by a domain that only one supplier in the book uses. What is in the book counts for more than old papers. A sender whose domain imitates one in the book is reported too.
 
 ## What is tested
 

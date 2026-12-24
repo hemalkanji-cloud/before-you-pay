@@ -2,6 +2,10 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cp -R "$here/files/." .
+if [ -e "$HOME/.before-you-pay" ]; then
+  echo "This HOME already has a supplier book. Run the case through claude plugin eval, which uses an empty one." >&2
+  exit 1
+fi
 # An earlier payment was confirmed, so the supplier is already in the book.
 cat > /tmp/before-you-pay-seed.$$ <<'JSON'
 {"new": {"name": "Atlantico Filtros, S.A.", "country": "PT", "account": "PT50 0099 0012 0003 4567 8913 3",

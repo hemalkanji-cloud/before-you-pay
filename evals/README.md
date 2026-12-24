@@ -26,7 +26,7 @@ These runs did not use the command above. Separate Claude agents did the same re
 
 In `next-invoice` the supplier book already held one confirmed payment, as it would after using the skill once. Without the skill there is no book, and that is the point of the case. The new account is in another country, which plain Claude did notice.
 
-`long-chat` and `payment-run` were run on an earlier wording of the skills, before the supplier book was added.
+After these runs a review found ten faults in the scripts, and they were fixed. `purchase-order` was run again with the final version and scored 7 of 7. The script checks behind `payment-run` were repeated and gave the same six decisions. `long-chat`, `transfer-form` and `next-invoice` were not repeated.
 
 ## What was dropped
 

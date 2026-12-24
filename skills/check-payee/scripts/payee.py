@@ -43,8 +43,17 @@ NIB_COUNTRIES = {"PT", "MZ", "AO", "CV", "ST"}
 # Territories whose banks use the IBAN prefix of a larger country.
 SAME_SYSTEM = {**dict.fromkeys(["GG", "JE", "IM"], "GB"), "AX": "FI",
                **dict.fromkeys(["GF", "GP", "MQ", "RE", "PF", "TF", "YT", "NC", "BL", "MF", "PM", "WF"], "FR")}
-FREE_MAIL = {"gmail", "googlemail", "outlook", "hotmail", "live", "yahoo", "icloud", "aol", "proton", "protonmail",
-             "gmx", "mail", "yandex", "qq", "163", "126", "sapo", "zoho"}
+# Mail services that anyone can join. Names that are also common company names need the whole domain.
+FREE_MAIL = {"gmail", "googlemail", "hotmail", "outlook", "yahoo", "icloud", "aol", "proton", "protonmail", "gmx", "yandex",
+             "qq", "163", "126", "zoho", "btinternet", "virginmedia", "talktalk", "wanadoo", "laposte", "telkomsa", "mweb",
+             "vodamail", "rediffmail", "bigpond", "optusnet", "netcabo"}
+FREE_MAIL_DOMAINS = {"live.com", "msn.com", "me.com", "mac.com", "mail.com", "mail.ru", "web.de", "sky.com", "orange.fr",
+                     "free.fr", "sfr.fr", "libero.it", "sapo.pt", "iol.pt", "clix.pt", "uol.com.br", "bol.com.br", "terra.com.br",
+                     "ig.com.br", "naver.com", "comcast.net", "verizon.net", "att.net", "tdm.co.mz", "intra.co.mz"}
+# Endings that many firms share, such as .co.uk and .ind.br.
+SHARED_ENDINGS = {"co", "com", "org", "net", "gov", "ac", "edu", "ind", "eng", "adv", "ltd", "plc", "me", "or", "ne", "go",
+                  "gob", "web", "agr", "srv", "imb", "tur", "trd", "in", "firm", "gen", "biz", "info", "nom", "art"}
+COUNTRY_ALIASES = {"UK": "GB", "EL": "GR"}
 LOOKS_LIKE = [("rn", "m"), ("vv", "w"), ("cl", "d"), ("0", "o"), ("1", "l"), ("i", "l"), ("5", "s"), ("3", "e")]
 # Letters from other alphabets that look the same as Latin ones.
 FOREIGN = str.maketrans("абвеікмнорстухѕјԁɡıοανρτκ", "abbeikmhopctyxsjdgioavptk")
@@ -57,7 +66,14 @@ class InputError(Exception):
 
 
 def compact(value):
-    return re.sub(r"[\s.\-/]", "", str(value or "")).upper()
+    text = "".join(c for c in str(value or "") if unicodedata.category(c) != "Cf")
+    text = re.sub(r"[\s.\-/:]", "", text).upper()
+    return re.sub(r"^(?:IBAN|NIB)(?=[A-Z]{2}\d{2}|\d)", "", text)
+
+
+def country_code(value):
+    code = str(value or "").strip().upper()
+    return COUNTRY_ALIASES.get(code, code)
 
 
 def mask(account):
@@ -91,7 +107,7 @@ def mod97(text):
 
 def check_account(details):
     """Return (compact number, country in the number, faults, notes)."""
-    number, country = compact(details.get("account")), str(details.get("bank_country") or "").upper()
+    number, country = compact(details.get("account")), country_code(details.get("bank_country"))
     faults, notes, inside = [], [], None
     if not number:
         return "", None, ["no account number was given"], notes
@@ -144,9 +160,14 @@ def domain_of(email):
 def brand(domain):
     """The part someone registers, without the ending: acme.co.mz gives acme."""
     parts = domain.split(".")
-    if len(parts) >= 3 and len(parts[-1]) == 2 and parts[-2] in {"co", "com", "org", "net", "gov", "ac", "edu"}:
+    if len(parts) >= 3 and len(parts[-1]) == 2 and parts[-2] in SHARED_ENDINGS:
         return parts[-3], ".".join(parts[-3:])
     return (parts[-2] if len(parts) >= 2 else domain), ".".join(parts[-2:])
+
+
+def is_free_mail(domain):
+    name, registered = brand(domain)
+    return name in FREE_MAIL or registered in FREE_MAIL_DOMAINS
 
 
 def skeleton(text):
@@ -172,26 +193,26 @@ def distance(a, b):
 
 
 def compare_domain(new, known):
-    """Return None when the domain is on file, or (is lookalike, words)."""
+    """Return None when the domain is on file, or (kind, words). Kind is fake, longer or other."""
     known = {brand(k)[1]: brand(k)[0] for k in known if k}
     name, registered = brand(new)
     if registered in known:
         return None
     for real, real_name in known.items():
         if new.startswith(real + ".") or f".{real}." in f".{new}.":
-            return True, f"{new} only contains {real}. The real owner of that address is {registered}"
+            return "fake", f"{new} only contains {real}. The real owner of that address is {registered}"
         if name == real_name:
-            return True, f"{registered} has the same name as {real} but a different ending"
+            return "fake", f"{registered} has the same name as {real} but a different ending"
         if skeleton(name) == skeleton(real_name):
-            return True, f"{registered} is written to look like {real}"
+            return "fake", f"{registered} is written to look like {real}"
         if len(real_name) >= 4 and distance(name, real_name) <= (1 if len(real_name) < 8 else 2):
-            return True, f"{registered} is almost the same as {real}"
+            return "fake", f"{registered} is almost the same as {real}"
         fake, true = skeleton(name), skeleton(real_name)
         if len(real_name) >= 4 and (fake.startswith(true) or fake.endswith(true)):
-            return True, f"{registered} is {real} with something added"
-    if name in FREE_MAIL:
-        return False, f"{registered} is a free mail service, not the company's own domain"
-    return False, f"{registered} is not a domain on file"
+            return "longer", f"{registered} is {real} with something added"
+    if is_free_mail(new):
+        return "other", f"{registered} is a free mail service, not the company's own domain"
+    return "other", f"{registered} is not a domain on file"
 
 
 def words(name):
@@ -199,26 +220,52 @@ def words(name):
     return {w for w in re.findall(r"\w+", re.sub(r"[.'’]", "", plain).lower()) if w not in WORDS_IGNORED}
 
 
+def by_name(book, name):
+    return next((e for e in book.get("suppliers", []) if words(name) and words(name) == words(e["name"])), None)
+
+
+def own_domains(entry):
+    return {d for d in map(domain_of, entry.get("emails", [])) if not is_free_mail(d)}
+
+
 def find(book, new):
-    """Find the supplier in the book by name or by the sender's real domain."""
-    for entry in book.get("suppliers", []):
-        if words(new.get("name")) and words(new.get("name")) == words(entry["name"]):
-            return entry
-    for entry in book.get("suppliers", []):
-        mine = {brand(domain_of(e))[1] for e in entry.get("emails", []) if brand(domain_of(e))[0] not in FREE_MAIL}
-        if brand(domain_of(new.get("sender")))[1] in mine:
-            return entry
+    """Find the supplier in the book: by exact address, then by name, then by a domain only one supplier uses."""
+    suppliers, sender = book.get("suppliers", []), str(new.get("sender") or "").strip().lower()
+    exact = [e for e in suppliers if sender and sender in {x.lower() for x in e.get("emails", [])}]
+    named = by_name(book, new.get("name"))
+    if named:
+        return named
+    if len(exact) == 1:
+        return exact[0]
+    mine = brand(domain_of(sender))[1]
+    same = [e for e in suppliers if sender and mine in {brand(d)[1] for d in own_domains(e)}]
+    return same[0] if len(same) == 1 else None
+
+
+def imitated(book, new):
+    """Return (kind, words, supplier name) when the sender's domain copies one in the book."""
+    for entry in book.get("suppliers", []) if new.get("sender") else []:
+        real = own_domains(entry)
+        result = compare_domain(domain_of(new["sender"]), real) if real else None
+        if result and result[0] != "other":
+            return (*result, entry["name"])
     return None
 
 
-def imitates(book, new):
-    """Return the supplier whose domain this sender copies, or None."""
-    for entry in book.get("suppliers", []):
-        real = {d for d in map(domain_of, entry.get("emails", [])) if brand(d)[0] not in FREE_MAIL}
-        result = compare_domain(domain_of(new["sender"]), real) if new.get("sender") and real else None
-        if result and result[0]:
-            return entry
-    return None
+def same_bank(new, item):
+    """Compare what is known about the bank itself. Return a list of differences, or None if nothing can be compared."""
+    compared, differences = False, []
+    routing, old_routing = compact(new.get("routing")), compact(item.get("routing"))
+    if routing and old_routing:
+        compared = True
+        if routing != old_routing:
+            differences.append("the bank's routing number is not the one on file")
+    bic, old_bic = compact(new.get("bic"))[:6], compact(item.get("bic"))[:6]
+    if bic and old_bic:
+        compared = True
+        if bic[:4] != old_bic[:4] or system(bic[4:]) != system(old_bic[4:]):
+            differences.append(f"the SWIFT code is for another bank ({bic}, on file {old_bic})")
+    return differences if compared else None
 
 
 def review(data, book=None):
@@ -230,30 +277,48 @@ def review(data, book=None):
     red += faults
     notes += account_notes
 
-    entry = find(book, new) or imitates(book, new) if book else None
+    papers = known.get("accounts") or []
+    entry = find(book, new) if book else None
+    confirmed = entry["accounts"] if entry else []
     if entry:
-        known["accounts"] = list(known.get("accounts") or []) + entry["accounts"]
         known["emails"] = list(known.get("emails") or []) + entry.get("emails", [])
         known.setdefault("name", entry["name"])
         known.setdefault("country", entry.get("country"))
-        latest = entry["accounts"][-1]
+        latest = confirmed[-1]
         notes.append(f"compared with {entry['name']} in your supplier book, account ending {latest['ending']}, "
                      f"saved {latest['saved']} ({latest['how']})")
     elif book and book.get("suppliers"):
+        copy = imitated(book, new)
+        if copy and not known.get("emails"):
+            (red if copy[0] == "fake" else changed).append(f"sender: {copy[1]}, the address of {copy[2]} in your supplier book")
         notes.append("this supplier is not in your supplier book")
 
-    accounts = known.get("accounts") or []
-    old_countries = {check_account(i)[1] if "account" in i else i.get("bank_country") for i in accounts} - {None}
-    same = any(same_account(number, item) for item in accounts)
+    # What a person confirmed counts for more than papers that anyone could have sent.
+    accounts = papers + confirmed
+    trusted = confirmed or papers
+    match = next((item for item in reversed(trusted) if same_account(number, item)), None)
+    old_countries = {check_account(i)[1] if i.get("account") else i.get("bank_country") for i in trusted} - {None}
     if not accounts:
         changed.append("there is no earlier account on file to compare with")
-    elif not same:
-        old = ", ".join(sorted({f"ending {i['ending']}" if "ending" in i else mask(compact(i.get("account"))) for i in accounts}))
+    elif match is None:
+        old = ", ".join(sorted({f"ending {i['ending']}" if "ending" in i else mask(compact(i.get("account"))) for i in trusted}))
         changed.append(f"the account {mask(number)} is not the one on file ({old})")
-        if country and old_countries and country not in old_countries:
-            red.append(f"the bank country moved from {'/'.join(sorted(old_countries))} to {country}")
-    home = str(known.get("country") or "").upper()
-    if country and home and country != home and not same:
+        if number[-4:] and old.count("ending") == 1 and old.endswith(number[-4:]):
+            changed.append("both end the same, so compare the full numbers. A digit may be swapped or mistyped")
+        if any(same_account(number, item) for item in papers):
+            changed.append("it matches the papers you gave, but not the account you confirmed and saved")
+    else:
+        if match is not trusted[-1] and confirmed:
+            changed.append(f"this is an older account. The latest one you confirmed is ending {confirmed[-1]['ending']}")
+        differences = same_bank(new, match)
+        changed.extend(differences or [])
+        checks_itself = re.match(r"^[A-Z]{2}\d{2}", number) or (country in NIB_COUNTRIES and len(number) == 21)
+        if differences is None and not checks_itself:
+            changed.append("the account number matches, but there is no bank code on both sides to compare the bank")
+    if country and old_countries and system(country) not in {system(c) for c in old_countries}:
+        red.append(f"the bank country moved from {'/'.join(sorted(old_countries))} to {country}")
+    home = country_code(known.get("country"))
+    if country and home and system(country) != system(home) and match is None:
         changed.append(f"the supplier is in {home} but the bank is in {country}. It can be normal, so ask why")
 
     names = [known.get("name")] + [a.get("name") for a in accounts]
@@ -276,12 +341,12 @@ def review(data, book=None):
         if str(new[label]).strip().lower() in addresses:
             continue
         domain = domain_of(new[label])
-        result = compare_domain(domain, {d for d in domains if brand(d)[0] not in FREE_MAIL})
-        if domain in domains and brand(domain)[0] in FREE_MAIL:
-            result = False, "it is a different address at a free mail service"
+        result = compare_domain(domain, {d for d in domains if not is_free_mail(d)})
+        if domain in domains and is_free_mail(domain):
+            result = "other", "it is a different address at a free mail service"
         if result is None:
             continue
-        (red if result[0] or label == "reply_to" else changed).append(f"{what}: {result[1]}")
+        (red if result[0] != "other" or label == "reply_to" else changed).append(f"{what}: {result[1]}")
     if not new.get("sender"):
         notes.append("no sender address was given, so the domain was not checked")
     else:
@@ -335,17 +400,18 @@ def remember(new, how, book):
     number, country, faults, _ = check_account(new)
     if faults:
         raise InputError("not saved, because " + "; ".join(faults))
-    entry = find(book, new)
+    entry = by_name(book, new["name"])
     if entry is None:
         entry = {"name": new["name"], "country": None, "emails": [], "accounts": []}
         book["suppliers"].append(entry)
-    entry["country"] = str(new.get("country") or entry["country"] or country or "").upper() or None
+    entry["country"] = country_code(new.get("country") or entry["country"] or country) or None
     if new.get("sender") and new["sender"] not in entry["emails"]:
         entry["emails"].append(new["sender"])
     entry["accounts"] = [a for a in entry["accounts"] if not same_account(number, a)]
     salt = secrets.token_hex(16)
     entry["accounts"].append({"salt": salt, "fingerprint": fingerprint(number, salt), "ending": number[-4:],
-                              "bank_country": country, "name": new["name"], "saved": date.today().isoformat(), "how": how})
+                              "bank_country": country, "name": new["name"], "bic": compact(new.get("bic")) or None, "routing": compact(new.get("routing")) or None,
+                              "saved": date.today().isoformat(), "how": how})
     return entry
 
 
@@ -387,10 +453,10 @@ def main():
         if not cases:
             raise InputError("the file is empty")
         if args.command == "remember":
-            for case in cases:
-                entry = remember(case["new"], args.how, book)
-                print(f"Saved {entry['name']}, account ending {entry['accounts'][-1]['ending']}.")
+            saved = [remember(case["new"], args.how, book) for case in cases]
             save_book(book, args.book)
+            for entry in saved:
+                print(f"Saved {entry['name']}, account ending {entry['accounts'][-1]['ending']}.")
             return 0
         results = [review(case, book) for case in cases]
     except (InputError, OSError, ValueError, AttributeError, KeyError, TypeError) as error:

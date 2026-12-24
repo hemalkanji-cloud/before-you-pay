@@ -60,6 +60,23 @@ class Formats(unittest.TestCase):
         self.assertTrue(messages[-1]["edited"])
         self.assertEqual(messages[-1]["text"], "ok")
 
+    def test_dates_inside_a_message_do_not_start_a_new_one(self):
+        messages, _, _ = parse("14/03/2026, 09:00 - Rui: plan\n15/04/2026 10:00 Truck 1: 200 bags\n2026-04-16 10:00 Truck 2: 9\n")
+        self.assertEqual(len(messages), 1)
+
+    def test_pasted_message_is_pointed_out(self):
+        jumps = []
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "chat.txt"
+            path.write_text("14/03/2026, 12:00 - Rui: see\n14/03/2026, 09:01 - Ana: ok deal\n", encoding="utf-8")
+            chat.parse(path, warnings=jumps)
+        self.assertEqual([m["id"] for m in jumps], [2])
+
+    def test_iphone_files_and_calls(self):
+        lines = ["offer.pdf • 2 pages document omitted", "Missed voice call", "Chamada de voz perdida"]
+        messages, _, _ = parse("".join(f"[14/03/2026, 09:00:00] Ana: {x}\n" for x in lines))
+        self.assertEqual([m["kind"] for m in messages], ["media", "call", "call"])
+
     def test_zip(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "chat.zip"
@@ -119,6 +136,38 @@ class Check(unittest.TestCase):
         evidence = [{"id": 2, "role": "offer", "from": "Rui", "quote": "12 USD"},
                     {"id": 4, "role": "accept", "from": "Rui", "quote": "13 USD"}]
         self.assertIn("accept from another", self.problems(evidence=evidence)[0])
+
+    def deal(self, text, value, offer, accept, watch, **extra):
+        messages = parse("".join(f"14/03/2026, 09:{i:02d} - {line}\n" for i, line in enumerate(text)))[0]
+        evidence = [{"id": i, "role": role, "from": messages[i - 1]["from"], "quote": quote}
+                    for role, (i, quote) in (("offer", offer), ("accept", accept))]
+        return chat.check(messages, {"terms": [{"term": "price", "value": value, "status": "agreed", "watch": watch,
+                                                "evidence": evidence, **extra}]})
+
+    def test_counter_offer_before_the_accept_is_listed(self):
+        text = ["Rui: 14 USD each", "Ana: too much, 12 USD?", "Rui: 13 USD, last price", "Ana: ok deal"]
+        self.assertEqual(len(self.deal(text, "14 USD", (1, "14 USD each"), (4, "ok deal"), ["usd"])[0]), 2)
+        self.assertEqual(self.deal(text, "13 USD", (3, "13 USD"), (4, "ok deal"), ["usd"])[0], [])
+
+    def test_new_price_in_a_caption_and_without_accents(self):
+        for late in ("Rui: PRO.pdf (file attached)\nnovo preço 14", "Rui: novo preco vai ser 14"):
+            problems = self.deal(["Rui: 12 USD", "Ana: ok", late], "12 USD", (1, "12 USD"), (2, "ok"), ["preço"])[0]
+            self.assertEqual(len(problems), 1, late)
+
+    def test_quote_cannot_be_cut_out_of_a_word_or_number(self):
+        text = ["Rui: 500 pumps, 131 EUR or 13.50 USD", "Ana: disagreed"]
+        for offer, accept in (("31 EUR", "disagreed"), ("50 USD", "disagreed"), ("131 EUR", "agreed")):
+            self.assertIn("does not say", self.deal(text, "", (1, offer), (2, accept), ["eur"])[0][0])
+
+    def test_value_must_be_in_a_quote_or_explained(self):
+        text = ["Ana: make it 32 instead", "Rui: ok"]
+        args = (text, "32,000 bags", (1, "make it 32 instead"), (2, "ok"), ["bags"])
+        self.assertIn("in no quote", self.deal(*args)[0][0])
+        self.assertEqual(self.deal(*args, explain="32 means 32 thousand")[0], [])
+
+    def test_full_proof_is_returned(self):
+        proof = self.deal(["Rui: 12 USD if you pay today", "Ana: ok"], "12 USD", (1, "12 USD"), (2, "ok"), ["usd"])[2]
+        self.assertIn("if you pay today", proof[0])
 
     def test_watch_words_are_required(self):
         self.assertIn("no watch words", self.problems(watch=[])[0])

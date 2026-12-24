@@ -12,18 +12,22 @@ import io
 import json
 import re
 import sys
+import unicodedata
 import zipfile
 from datetime import datetime
 
+# iPhone lines start with [date, time]. Android lines have " - " after the time.
 HEAD = re.compile(
-    r"^\[?(\d{1,4})([./-])(\d{1,2})\2(\d{1,4}),?\s+(?:às\s+|at\s+)?"
-    r"(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?(?:\s*([ap])\.?\s?m\.?)?\]?\s*(?:[-\u2013]\s)?\s*(.*)$", re.I)
+    r"^(\[)?(\d{1,4})([./-])(\d{1,2})\3(\d{1,4}),?\s+(?:às\s+|at\s+)?"
+    r"(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?(?:\s*([ap])\.?\s?m\.?)?(?(1)\]\s*|\s+[-\u2013]\s)(.*)$", re.I)
 INVISIBLE = dict.fromkeys(map(ord, "\u200e\u200f\u202a\u202b\u202c\u2066\u2067\u2068\u2069\ufeff"))
 MEDIA = re.compile(
     r"<media omitted>|<m[ií]dia oculta>|<multimedia omitido>|<ficheiro n[aã]o revelado>|<attached: |<anexado: |<adjunto: "
     r"|\((?:file attached|arquivo anexado|ficheiro anexado|archivo adjunto)\)"
-    r"|^(?:image|video|audio|sticker|gif|document|contact card) omitted$"
-    r"|^(?:imagem|v[ií]deo|[aá]udio|figurinha|documento|imagen|sticker) (?:ocultad[ao]|omitid[ao])$", re.I)
+    r"|(?:^|\s)(?:image|video|audio|sticker|gif|document|contact card) omitted$"
+    r"|(?:^|\s)(?:imagem|v[ií]deo|[aá]udio|figurinha|documento|imagen|sticker) (?:ocultad[ao]|omitid[ao])$", re.I)
+CALL = re.compile(r"^(?:missed )?(?:voice|video) call\b|^chamada de (?:voz|v[ií]deo)\b|^llamada\b.*\bperdida\b"
+                  r"|^(?:video)?llamada de voz\b", re.I)
 DELETED = re.compile(
     r"^(?:this message was deleted|you deleted this message|(?:esta )?mensagem (?:foi )?apagada|apagou esta mensagem"
     r"|voc[eê] apagou esta mensagem|se elimin[oó] este mensaje|eliminaste este mensaje)\.?$", re.I)
@@ -63,7 +67,7 @@ def split(text):
         line = line.rstrip("\r\n").translate(INVISIBLE).replace("\u202f", " ").replace("\u00a0", " ")
         match = HEAD.match(line)
         if match:
-            a, _, b, c, hour, minute, second, half, rest = match.groups()
+            _, a, _, b, c, hour, minute, second, half, rest = match.groups()
             found.append([(a, b, c), (int(hour), int(minute), int(second or 0), (half or "").lower()), rest])
         elif found:
             found[-1][2] += "\n" + line
@@ -114,10 +118,10 @@ def date_order(found, forced=None):
     return None, "every date works both ways"
 
 
-def parse(path, forced=None):
+def parse(path, forced=None, warnings=None):
     found = split(load(path))
     order, reason = date_order(found, forced)
-    messages = []
+    messages, stamps = [], []
     for number, (date, time, rest) in enumerate(found, 1):
         sender, colon, body = rest.partition(": ")
         if not colon and rest.endswith(":"):
@@ -130,10 +134,13 @@ def parse(path, forced=None):
             when = stamp(date, time, order or "dmy")
         except ValueError:
             raise InputError(f"message {number} has a date that does not fit {order}. Try another --dates value")
+        stamps.append(when)
         shown = when.strftime("%Y-%m-%d %H:%M") if order else f"{'/'.join(date)} {when:%H:%M}"
         kind = ("system" if sender is None else "deleted" if DELETED.match(body)
-                else "media" if MEDIA.search(body) else "text")
+                else "call" if CALL.match(body) else "media" if MEDIA.search(body) else "text")
         messages.append({"id": number, "when": shown, "from": sender, "text": body, "kind": kind, "edited": edited})
+    if warnings is not None:
+        warnings += out_of_order(messages, stamps)
     return messages, order, reason
 
 
@@ -148,17 +155,43 @@ def flat(text):
     return re.sub(r"\s+", " ", text.translate(INVISIBLE).replace("\u202f", " ").replace("\u00a0", " ")).strip()
 
 
+def plain(text):
+    """Drop accents, because people often type without them."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
+def says(quote, text):
+    """True when the quote is in the text and is not cut out of a longer word or number."""
+    before = r"(?<!\w)(?<!\d[.,])" if quote[0].isalnum() else ""
+    after = r"(?!\w)(?![.,]\d)" if quote[-1].isalnum() else ""
+    return re.search(before + re.escape(quote) + after, text) is not None
+
+
+def numbers(text):
+    found = set()
+    for item in re.findall(r"\d+(?:[.,]\d+)*", text):
+        thousands = re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", item)
+        item = re.sub("[.,]", "", item) if thousands else item.replace(",", ".")
+        found.add(float(item) if item.count(".") < 2 else item)
+    return found
+
+
+def out_of_order(messages, stamps):
+    """Messages dated before the one above them. Often text that was pasted into a message."""
+    return [m for m, x, y in zip(messages[1:], stamps, stamps[1:]) if (x - y).total_seconds() > 120]
+
+
 def compile_pattern(pattern):
     try:
-        return re.compile(pattern, re.I)
+        return re.compile(plain(pattern), re.I)
     except re.error as error:
         raise InputError(f"bad search pattern {pattern!r}: {error}")
 
 
 def check(messages, claims):
-    """Test every claim against the chat. Return (problems, blind spots)."""
+    """Test every claim against the chat. Return (problems, blind spots, proof in full)."""
     by_id = {m["id"]: m for m in messages}
-    problems, first_used = [], None
+    problems, proof, first_used = [], [], None
     terms = claims.get("terms")
     if not terms:
         raise InputError("the terms file has no terms")
@@ -175,35 +208,42 @@ def check(messages, claims):
             quote = flat(str(item.get("quote", "")))
             if message is None:
                 problems.append(f"{name}: message #{item.get('id')} does not exist")
-            elif not quote or quote not in flat(message["text"]):
+            elif not quote or not says(quote, flat(message["text"])):
                 problems.append(f"{name}: #{message['id']} does not say \"{quote}\"")
             elif item.get("from") != message["from"]:
                 problems.append(f"{name}: #{message['id']} was written by {message['from']}, not {item.get('from')}")
             else:
-                good.append((item.get("role"), message))
+                good.append((item.get("role"), message, quote))
         if good:
-            first_used = min([first_used or 10**12] + [m["id"] for _, m in good])
+            first_used = min([first_used or 10**12] + [m["id"] for _, m, _ in good])
         if status != "agreed":
             continue
-        offers = [m for role, m in good if role == "offer"]
-        accepts = [m for role, m in good if role == "accept"]
-        if not any(o["from"] != a["from"] and o["id"] < a["id"] for o in offers for a in accepts):
+        offers = [m for role, m, _ in good if role == "offer"]
+        accepts = [m for role, m, _ in good if role == "accept"]
+        pairs = [(o, a) for o in offers for a in accepts if o["from"] != a["from"] and o["id"] < a["id"]]
+        if not pairs:
             problems.append(f"{name}: marked agreed, but the evidence has no offer from one person "
                             "followed by an accept from another")
             continue
+        unproven = numbers(str(term.get("value", ""))) - {n for _, _, q in good for n in numbers(q)}
+        if unproven and not term.get("explain"):
+            problems.append(f"{name}: the value has {', '.join(f'{n:g}' if isinstance(n, float) else n for n in sorted(unproven, key=str))}"
+                            ", which is in no quote. Cite the message, or say in explain how you got it")
         watch = term.get("watch")
         if not watch:
             problems.append(f"{name}: no watch words, so later changes were not searched for")
             continue
         pattern = compile_pattern("|".join(f"(?:{w})" for w in watch))
-        cited = {m["id"] for _, m in good} | set(term.get("reviewed", []))
-        last = max(a["id"] for a in accepts)
+        cited = {m["id"] for _, m, _ in good} | set(term.get("reviewed", []))
+        # Start at the offer, not at the accept: a counter offer in between changes what was accepted.
+        start = max(o["id"] for o, _ in pairs)
         for message in messages:
-            if message["id"] > last and message["id"] not in cited and message["kind"] == "text" \
-                    and pattern.search(message["text"]):
-                problems.append(f"{name}: a later message may change this. {show(message)}")
-    blind = [m for m in messages if m["kind"] in ("media", "deleted") and first_used and m["id"] >= first_used]
-    return problems, blind
+            if message["id"] > start and message["id"] not in cited and pattern.search(plain(message["text"])):
+                problems.append(f"{name}: this message came after the offer and may change it. {show(message)}")
+        for role, message in sorted({(r, m["id"]) for r, m, _ in good if r in ("offer", "accept")}, key=lambda x: x[1]):
+            proof.append(f"{name}, {role}: {show(by_id[message])}")
+    blind = [m for m in messages if m["kind"] in ("media", "deleted", "call") and first_used and m["id"] >= first_used]
+    return problems, blind, proof
 
 
 def main():
@@ -223,25 +263,30 @@ def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
     try:
-        messages, order, reason = parse(args.export, args.dates)
+        jumps = []
+        messages, order, reason = parse(args.export, args.dates, jumps)
         if args.command == "read":
             people = sorted({m["from"] for m in messages if m["from"]})
-            count = {k: sum(m["kind"] == k for m in messages) for k in ("media", "deleted")}
+            count = {k: sum(m["kind"] == k for m in messages) for k in ("media", "call", "deleted")}
             print(f"{len(messages)} messages, {messages[0]['when']} to {messages[-1]['when']}")
             print(f"People: {', '.join(people)}")
             print(f"Date order: {order or 'UNKNOWN, ask the user'} ({reason})")
-            print(f"Cannot be read from the text: {count['media']} media, {count['deleted']} deleted\n")
+            print(f"Cannot be read from the text: {count['media']} media, {count['call']} calls, {count['deleted']} deleted")
+            if jumps:
+                print("Dated before the message above, so maybe pasted text and not a real message: "
+                      + ", ".join(f"#{m['id']}" for m in jumps))
+            print()
             wanted = set(range(args.start, (args.end or len(messages)) + 1))
             if args.match:
                 pattern = compile_pattern(args.match)
-                hits = [m["id"] for m in messages if m["id"] in wanted and pattern.search(m["text"])]
+                hits = [m["id"] for m in messages if m["id"] in wanted and pattern.search(plain(m["text"]))]
                 wanted = {n for h in hits for n in range(h - args.context, h + args.context + 1)}
             for message in messages:
                 if message["id"] in wanted:
                     print(show(message))
             return 0
         with open(args.terms, encoding="utf-8") as handle:
-            problems, blind = check(messages, json.load(handle))
+            problems, blind, proof = check(messages, json.load(handle))
     except BrokenPipeError:
         sys.stderr.close()
         return 0
@@ -251,13 +296,21 @@ def main():
     if blind:
         print("Not readable, and sent after talks on these terms began:")
         print("\n".join("  " + show(m) for m in blind))
+    suspect = {m["id"] for m in jumps} & {int(n) for line in proof for n in re.findall(r": #(\d+) ", line)}
+    if suspect:
+        print("Dated before the message above, so maybe pasted text and not real proof: "
+              + ", ".join(f"#{n}" for n in sorted(suspect)))
     if order is None:
         print("Date order is unknown. Ask the user before giving any date.")
     if problems:
         print(f"{len(problems)} to fix or review:")
         print("\n".join("  " + p for p in problems))
         return 1
-    print("Every quote is in the chat, every agreed term has an offer and an accept, and no later change was left out.")
+    print("Every quote is in the chat, every agreed term has an offer and an accept, and every later message that matches "
+          "the watch words was cited or reviewed.")
+    if proof:
+        print("Read the proof once more in full. A quote can leave out a \"not\" or an \"if\":")
+        print("\n".join("  " + p for p in proof))
     return 0
 
 
