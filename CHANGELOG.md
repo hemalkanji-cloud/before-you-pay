@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- `agreed-terms` now marks these as things nobody can read: photos that open once, messages that never arrived, missed group calls, and messages deleted on a phone in European Portuguese.
+
 ## 0.1.0
 
 First version.

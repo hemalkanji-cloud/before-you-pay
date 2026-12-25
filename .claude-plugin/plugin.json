@@ -1,7 +1,7 @@
 {
   "name": "before-you-pay",
   "description": "Two checks before money leaves: what a WhatsApp chat really agreed, and whether the bank account on an invoice is the one you know.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": {"name": "Hemal Kanji", "url": "https://github.com/hemalkanji-cloud"},
   "homepage": "https://github.com/hemalkanji-cloud/before-you-pay",
   "repository": "https://github.com/hemalkanji-cloud/before-you-pay",

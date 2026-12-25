@@ -25,11 +25,12 @@ MEDIA = re.compile(
     r"<media omitted>|<m[ií]dia oculta>|<multimedia omitido>|<ficheiro n[aã]o revelado>|<attached: |<anexado: |<adjunto: "
     r"|\((?:file attached|arquivo anexado|ficheiro anexado|archivo adjunto)\)"
     r"|(?:^|\s)(?:image|video|audio|sticker|gif|document|contact card) omitted$"
-    r"|(?:^|\s)(?:imagem|v[ií]deo|[aá]udio|figurinha|documento|imagen|sticker) (?:ocultad[ao]|omitid[ao])$", re.I)
-CALL = re.compile(r"^(?:missed )?(?:voice|video) call\b|^chamada de (?:voz|v[ií]deo)\b|^llamada\b.*\bperdida\b"
+    r"|(?:^|\s)(?:imagem|v[ií]deo|[aá]udio|figurinha|documento|imagen|sticker) (?:ocultad[ao]|omitid[ao])$"
+    r"|^null$|^waiting for this message\b|^aguardando (?:esta )?mensagem\b", re.I)
+CALL = re.compile(r"^(?:missed )?(?:group )?(?:voice|video) call\b|^chamada de (?:voz|v[ií]deo)\b|^llamada\b.*\bperdida\b"
                   r"|^(?:video)?llamada de voz\b", re.I)
 DELETED = re.compile(
-    r"^(?:this message was deleted|you deleted this message|(?:esta )?mensagem (?:foi )?apagada|apagou esta mensagem"
+    r"^(?:this message was deleted|you deleted this message|(?:esta )?mensagem (?:foi )?(?:apagada|eliminada)|(?:apagou|eliminou) esta mensagem"
     r"|voc[eê] apagou esta mensagem|se elimin[oó] este mensaje|eliminaste este mensaje)\.?$", re.I)
 EDITED = re.compile(r"\s*<(?:this message was edited|(?:esta )?mensagem (?:foi )?editada|se edit[oó] este mensaje\.?)>\s*$", re.I)
 MAX_BYTES = 100_000_000
@@ -136,8 +137,8 @@ def parse(path, forced=None, warnings=None):
             raise InputError(f"message {number} has a date that does not fit {order}. Try another --dates value")
         stamps.append(when)
         shown = when.strftime("%Y-%m-%d %H:%M") if order else f"{'/'.join(date)} {when:%H:%M}"
-        kind = ("system" if sender is None else "deleted" if DELETED.match(body)
-                else "call" if CALL.match(body) else "media" if MEDIA.search(body) else "text")
+        kind = ("call" if CALL.match(body) else "system" if sender is None else "deleted" if DELETED.match(body)
+                else "media" if MEDIA.search(body) else "text")
         messages.append({"id": number, "when": shown, "from": sender, "text": body, "kind": kind, "edited": edited})
     if warnings is not None:
         warnings += out_of_order(messages, stamps)

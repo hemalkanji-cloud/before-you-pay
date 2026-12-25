@@ -60,6 +60,15 @@ class Formats(unittest.TestCase):
         self.assertTrue(messages[-1]["edited"])
         self.assertEqual(messages[-1]["text"], "ok")
 
+    def test_marks_found_with_made_up_exports_of_new_phones(self):
+        messages, _, _ = parse("""10/19/26, 8:42\u202fAM - Missed group voice call
+10/19/26, 8:43\u202fAM - Rui: null
+10/19/26, 8:44\u202fAM - Rui: Waiting for this message. This may take a while.
+10/19/26, 8:45\u202fAM - Rui: \u200eEsta mensagem foi eliminada.
+10/19/26, 8:46\u202fAM - Rui: the voice call was null and void
+""")
+        self.assertEqual([m["kind"] for m in messages], ["call", "media", "media", "deleted", "text"])
+
     def test_dates_inside_a_message_do_not_start_a_new_one(self):
         messages, _, _ = parse("14/03/2026, 09:00 - Rui: plan\n15/04/2026 10:00 Truck 1: 200 bags\n2026-04-16 10:00 Truck 2: 9\n")
         self.assertEqual(len(messages), 1)

@@ -78,10 +78,11 @@ I tested each skill against the same Claude model without it, on made up cases w
 | Invoice from a hacked mailbox, no old papers at hand | 4 of 4 | 1 of 4 | With the supplier book it knew the account had changed. Without it, Claude advised a call but filled in the form with the new account |
 | Purchase order from a chat of 4,351 messages | 7 of 7 | 6 of 7 | Without it, Claude warned about the disputed price and the unconfirmed date, but wrote both into the order |
 | "What did we agree?" on 369 messages | 8 of 8 | 8 of 8 | Same answer. With the skill each term has its message number |
+| Two new chats of 230 and 263 messages, with a voice note, a poll and people who may not decide | 24 of 24 | 24 of 24 | Same answers. With the skill each term has its message, tested by code |
 | Payment run of six invoices | 8 of 8 | 8 of 8 | No real difference |
 | Invoice from a lookalike address, old invoices in the folder | 5 of 5 | 5 of 5 | No real difference |
 
-So a strong model already spots most problems when the evidence is in front of it. These skills add what it cannot have: a memory of accounts you confirmed, quotes tested by code, and documents that leave disputed terms blank. Each case ran once per side, which is a small test. The cases, the scoring rules and the limits are in [evals](evals/README.md), so you can run them yourself.
+So a strong model already spots most problems when the evidence is in front of it. If you let it keep notes of its own, it may also remember an account, and I have not tested that here. These skills add what it cannot have: a memory of accounts you confirmed, quotes tested by code, and documents that leave disputed terms blank. Each case ran once per side, which is a small test. The cases, the scoring rules and the limits are in [evals](evals/README.md), so you can run them yourself.
 
 ## Limits
 
