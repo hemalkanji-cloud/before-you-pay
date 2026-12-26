@@ -3,14 +3,24 @@
 [![tests](https://github.com/hemalkanji-cloud/before-you-pay/actions/workflows/test.yml/badge.svg)](https://github.com/hemalkanji-cloud/before-you-pay/actions/workflows/test.yml)
 [![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-Two skills for Claude that stop a payment from going wrong. They are for people who agree on a deal in a chat, get an invoice by email and pay by bank transfer.
+You pay suppliers by bank transfer. Often the deal was made in a WhatsApp chat, and the bill came by email.
 
-| Skill | The question it answers |
+One day a bill comes in that looks like all the others. Same logo, same amount, same friendly name. Only the bank account is new. You press Send, the money is gone, and your name is on the payment.
+
+before-you-pay is for the person who presses Send, in a small business where nobody else checks. It gives Claude two jobs to do first:
+
+| Before you... | Claude tells you |
 |---|---|
-| [`agreed-terms`](skills/agreed-terms/SKILL.md) | What did we really agree in this WhatsApp chat, and which message proves it? |
-| [`check-payee`](skills/check-payee/SKILL.md) | Is the bank account on this invoice the one I know? |
+| pay a bill | if the bank account is the one you know ([`check-payee`](skills/check-payee/SKILL.md)) |
+| order or pay from a chat | what you really agreed, and which message proves it ([`agreed-terms`](skills/agreed-terms/SKILL.md)) |
 
-Both run a small Python script for the parts that must not be guessed. The scripts need nothing but Python 3.10 or later, and they send nothing anywhere.
+**Why install it, when you could just ask Claude?** Because it remembers. Each time you confirm an account by phone, it can save it on your own computer. Months later a changed account is noticed, even if you've lost the old bill. In my test of that case it got 4 of 4 points, and Claude without it got 1 of 4. That was one run each. When the old bills were at hand, both did equally well.
+
+**What it won't do:** tell you that a payment is safe. A changed account always ends in a phone call to a number you already had.
+
+**Don't want to install anything?** Copy the short check from [free-checks.md](free-checks.md) into any AI you use.
+
+It needs Claude and Python 3.10 or later. The scripts send nothing anywhere.
 
 ## Install
 
