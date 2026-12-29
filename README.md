@@ -117,10 +117,6 @@ So a strong model already spots most problems when the evidence is in front of i
 - The supplier book lives on one computer. In Claude on the web it does not last from one conversation to the next, so bring an old invoice.
 - What you give Claude is handled under your own Claude plan's privacy terms. The scripts add no other service.
 
-## Test your own AI
-
-The papers I test with are open too. [trade-papers-test](https://github.com/hemalkanji-cloud/trade-papers-test) has 16 sets of made up trade papers with mistakes hidden in them, and the answers.
-
 ## Contributing
 
 The most useful thing you can send is a chat export format that does not parse, or a lookalike domain that slips through, with every name and number changed. See [CONTRIBUTING.md](CONTRIBUTING.md). For a security problem, see [SECURITY.md](SECURITY.md).
