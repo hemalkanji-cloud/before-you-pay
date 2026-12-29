@@ -31,6 +31,8 @@ Countries are two letter codes. `"routing"` is the bank or branch code where the
 
 The book holds the supplier's name, country and email addresses, and for each account the last 4 characters, the bank country, the SWIFT and routing codes, the date, how it was confirmed, and a salted fingerprint. The full number is not in it. Anyone who can edit the book can change what you are compared with, so treat it like any other payment record.
 
+A sender whose domain copies one in the book is not saved with the account, unless you add `--trust-sender`. An account that another supplier already uses, in the book or in the same payment run, is reported as a reason to call.
+
 A supplier is found by name, then by exact address, then by a domain that only one supplier in the book uses. What is in the book counts for more than old papers. A sender whose domain imitates one in the book is reported too.
 
 ## What is tested
@@ -42,6 +44,7 @@ A supplier is found by name, then by exact address, then by a domain that only o
 | US routing number check digit | The bank code is well formed | Anything about the account number |
 | SWIFT code shape and country | It fits the account's country | That the code is in use |
 | Account, name and bank country against your records | Something changed or not | That your records are right |
+| Account against your other suppliers | Two firms use one account | That it is fraud. Sister firms and factoring companies share accounts |
 | Domain against your records | The sender uses a different or lookalike domain | That a matching mailbox was not broken into |
 
 IBAN lengths come from the registry that SWIFT publishes. Angola, Cape Verde and Mozambique use the IBAN form without being in that registry, so a bank abroad may ask for the domestic number too.

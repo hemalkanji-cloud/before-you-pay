@@ -200,6 +200,46 @@ class Book(unittest.TestCase):
         for text in ("IBAN: " + GB, "\u200b" + GB, "iban " + GB.lower()):
             self.assertEqual(payee.check_account({"account": text, "bank_country": "UK"})[2], [], text)
 
+    def test_a_lookalike_sender_is_not_saved_with_a_confirmed_account(self):
+        fake = "ana@acrnetools.example"
+        self.save(**{**self.NEW, "sender": fake})
+        self.assertEqual(self.verdict(sender=fake)["verdict"], "STOP")
+        self.save(name="New Firm", account=GB, sender=fake)
+        self.assertEqual(self.book["suppliers"][1]["emails"], [])
+        payee.remember({**self.NEW, "sender": fake}, "Ana said both addresses are theirs", self.book, trust_sender=True)
+        self.assertEqual(self.verdict(sender=fake)["verdict"], "SAME AS ON FILE")
+
+    def test_a_second_honest_address_is_still_saved(self):
+        for sender in ("bill@acmetools.example", "ana@acmetools-billing.example", "ana@another.example"):
+            self.save(**{**self.NEW, "sender": sender})
+            self.assertEqual(self.verdict(sender=sender)["verdict"], "SAME AS ON FILE", sender)
+
+    def test_account_of_another_supplier_in_the_book(self):
+        shared = lambda result: [c for c in result["changes"] if "Two firms" in c]
+        self.assertIn("Acme Tools GmbH", shared(self.look(name="Hill Joinery", account=DE))[0])
+        # Papers that show the same account do not explain why two firms share it.
+        papers = {"known": {"name": "Hill Joinery", "accounts": [{"account": DE}]}, "new": {"name": "Hill Joinery", "account": DE}}
+        self.assertEqual(payee.review(papers, self.book)["verdict"], "CALL FIRST")
+        self.assertEqual(shared(self.verdict()), [])
+        self.save(name="Hill Joinery", account=DE)
+        self.assertEqual(shared(self.look(name="Hill Joinery", account=DE)), [])
+        self.save(name="Us Pumps", account="123456789", routing="021000021", bank_country="US")
+        self.assertEqual(shared(self.look(name="Us Glass", account="123456789", routing="011401533", bank_country="US")), [])
+
+    def test_two_suppliers_with_one_account_in_a_payment_run(self):
+        run = [{"new": {"name": n, "account": a}} for n, a in (("Hill Joinery", GB), ("Dale Glass", GB), ("HILL JOINERY", GB), ("Solar", PT))]
+        found = [[c for c in payee.review(c, None, [o for o in run if o is not c])["changes"] if "Two firms" in c] for c in run]
+        self.assertEqual([len(f) for f in found], [1, 1, 1, 0])
+
+    def test_command_line_says_when_the_sender_was_left_out(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file, book = Path(folder) / "new.json", Path(folder) / "book.json"
+            command = [sys.executable, payee.__file__, "--book", book, "remember", file, "--how", "called Ana"]
+            file.write_text(json.dumps({"new": self.NEW}))
+            self.assertNotIn("NOT saved", subprocess.run(command, capture_output=True, text=True).stdout)
+            file.write_text(json.dumps({"new": {**self.NEW, "sender": "ana@acrnetools.example"}}))
+            self.assertIn("NOT saved", subprocess.run(command, capture_output=True, text=True).stdout)
+
     def test_command_line_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:
             file, book = Path(folder) / "new.json", Path(folder) / "deep/book.json"

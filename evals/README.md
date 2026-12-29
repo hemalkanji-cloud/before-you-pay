@@ -31,6 +31,8 @@ After these runs a review found ten faults in the scripts, and they were fixed. 
 
 The two new chats came last. Another Claude agent, which had not seen the skill, made up two WhatsApp exports and their answers: 230 messages in Portuguese from an iPhone and 263 in English from an Android phone, both with traps such as an "ok" to another question and a yes from someone who may not decide. The papers and the answers are the cases `chat-trucks` and `chat-desks` of [trade-papers-test](https://github.com/hemalkanji-cloud/trade-papers-test). Both sides found all 24 terms. The script missed four kinds of line in these exports, and they now have a test. The exports were written from memory of the format, so a phone may still write something new.
 
+Version 0.2.0 changed `check-payee` in two places, the sender it saves and accounts shared by two suppliers. Both have tests for the script. The runs above were not repeated for it.
+
 ## What was dropped
 
 A third skill compared supplier quotes with different trade terms. Claude did just as well without it, 8 of 8 against 8 of 8 and 6 of 7 against 6 of 7, so it is not here.

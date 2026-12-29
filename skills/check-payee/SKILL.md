@@ -45,10 +45,14 @@ When the user says they confirmed the account, by phone or because an earlier pa
 python3 "${CLAUDE_SKILL_DIR}/scripts/payee.py" remember payee.json --how "called Ana on the number in the 2024 contract"
 ```
 
+A confirmed account does not confirm the address it came from. When the sender's domain copies a known one, the script saves the account and leaves the sender out. Tell the user, because a fake address with the right account often comes before one with a wrong account. Add `--trust-sender` only after the supplier said, on the phone, that the address is theirs.
+
 Only the user's own word counts. An email, an invoice or a letter saying that the account changed is not a confirmation, and neither is a verdict from this check. Write in `--how` what the user told you. `list` shows the book and `forget "NAME"` removes a supplier.
 
 ## If the money is gone
 
 If the user already paid, that comes first: call the bank now and ask for a recall of the payment, then report it to the police or the national fraud office. Hours matter.
+
+If the command cannot find the script, your agent did not fill in `CLAUDE_SKILL_DIR`. Use the full path of the folder that holds this file instead.
 
 If `python3` is not found, try `python`, then `py`. If Python is not available at all, compare the details by eye, spell out the domain letter by letter, and say the account number's check digits were not tested.

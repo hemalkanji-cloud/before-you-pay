@@ -268,7 +268,23 @@ def same_bank(new, item):
     return differences if compared else None
 
 
-def review(data, book=None):
+def shared_with(new, number, entry, book, run):
+    """Names of other suppliers who use this account, in the book or in the same payment run."""
+    mine, names, in_run = words(new.get("name")), [], []
+    for other in (book or {}).get("suppliers", []):
+        if other is not entry and any(item["ending"] == number[-4:] and same_account(number, item) and not same_bank(new, item)
+                                      for item in other["accounts"]):
+            names.append(f"{other['name']} in your supplier book")
+    for case in run or []:
+        other = case.get("new") or {}
+        theirs = words(other.get("name"))
+        if mine and theirs and mine != theirs and same_account(number, other) and not same_bank(new, other):
+            if not any(theirs == words(name) for name in in_run):
+                in_run.append(other["name"])
+    return names + [f"{name} in this payment run" for name in in_run]
+
+
+def review(data, book=None, run=None):
     known, new = dict(data.get("known") or {}), data.get("new")
     if not isinstance(new, dict):
         raise InputError("the file has no new payment details")
@@ -315,6 +331,9 @@ def review(data, book=None):
         checks_itself = re.match(r"^[A-Z]{2}\d{2}", number) or (country in NIB_COUNTRIES and len(number) == 21)
         if differences is None and not checks_itself:
             changed.append("the account number matches, but there is no bank code on both sides to compare the bank")
+    if not any(item is match for item in confirmed):
+        for name in shared_with(new, number, entry, book, run) if number else []:
+            changed.append(f"the account {mask(number)} is also the account of {name}. Two firms can share one, so ask why")
     if country and old_countries and system(country) not in {system(c) for c in old_countries}:
         red.append(f"the bank country moved from {'/'.join(sorted(old_countries))} to {country}")
     home = country_code(known.get("country"))
@@ -391,8 +410,21 @@ def save_book(book, path):
     os.replace(temporary, path)
 
 
-def remember(new, how, book):
-    """Add confirmed details to the book. Return the entry."""
+def copied_sender(new, book, entry):
+    """Say whose address the sender's domain copies, or None. A domain the supplier already uses is fine."""
+    domain = domain_of(new.get("sender"))
+    if not domain or entry and domain in {domain_of(e) for e in entry["emails"]}:
+        return None
+    for other in book["suppliers"]:
+        real = own_domains(other)
+        result = compare_domain(domain, real) if real else None
+        if result and result[0] == "fake":
+            return result[1]
+    return None
+
+
+def remember(new, how, book, trust_sender=False):
+    """Add confirmed details to the book. Return the entry. A sender that copies a known address is left out."""
     if not words(new.get("name")):
         raise InputError("the supplier's name is needed to save it")
     if len(how.split()) < 2:
@@ -405,7 +437,7 @@ def remember(new, how, book):
         entry = {"name": new["name"], "country": None, "emails": [], "accounts": []}
         book["suppliers"].append(entry)
     entry["country"] = country_code(new.get("country") or entry["country"] or country) or None
-    if new.get("sender") and new["sender"] not in entry["emails"]:
+    if new.get("sender") and new["sender"] not in entry["emails"] and (trust_sender or not copied_sender(new, book, entry)):
         entry["emails"].append(new["sender"])
     entry["accounts"] = [a for a in entry["accounts"] if not same_account(number, a)]
     salt = secrets.token_hex(16)
@@ -425,6 +457,8 @@ def main():
     save = sub.add_parser("remember")
     save.add_argument("file")
     save.add_argument("--how", required=True, help="how a person confirmed this account")
+    save.add_argument("--trust-sender", action="store_true",
+                      help="also save a sender that looks like a copy of a known address, after the supplier said it is theirs")
     sub.add_parser("list")
     drop = sub.add_parser("forget")
     drop.add_argument("supplier")
@@ -453,12 +487,16 @@ def main():
         if not cases:
             raise InputError("the file is empty")
         if args.command == "remember":
-            saved = [remember(case["new"], args.how, book) for case in cases]
+            saved = [remember(case["new"], args.how, book, args.trust_sender) for case in cases]
             save_book(book, args.book)
-            for entry in saved:
+            for case, entry in zip(cases, saved):
                 print(f"Saved {entry['name']}, account ending {entry['accounts'][-1]['ending']}.")
+                sender = case["new"].get("sender")
+                if sender and sender not in entry["emails"]:
+                    print(f"The sender was NOT saved: {copied_sender(case['new'], book, entry)}. Confirming an account does not "
+                          "confirm the address. Ask the supplier if it is theirs, and only then add --trust-sender.")
             return 0
-        results = [review(case, book) for case in cases]
+        results = [review(case, book, [c for c in cases if c is not case]) for case in cases]
     except (InputError, OSError, ValueError, AttributeError, KeyError, TypeError) as error:
         print(f"Cannot do this: {error}", file=sys.stderr)
         return 2

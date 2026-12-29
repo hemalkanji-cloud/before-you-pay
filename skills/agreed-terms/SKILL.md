@@ -59,4 +59,6 @@ If the user asked for a document, such as a purchase order, fill in only the agr
 
 This shows what the messages say. Whether they make a binding contract is a question for a lawyer in that country.
 
+If the command cannot find the script, your agent did not fill in `CLAUDE_SKILL_DIR`. Use the full path of the folder that holds this file instead.
+
 If `python3` is not found, try `python`, then `py`. If Python is not available at all, do the same by reading, copy quotes exactly, and say the quotes were not checked by the script.

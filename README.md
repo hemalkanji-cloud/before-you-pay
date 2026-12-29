@@ -14,6 +14,8 @@ before-you-pay is for the person who presses Send, in a small business where nob
 | pay a bill | if the bank account is the one you know ([`check-payee`](skills/check-payee/SKILL.md)) |
 | order or pay from a chat | what you really agreed, and which message proves it ([`agreed-terms`](skills/agreed-terms/SKILL.md)) |
 
+![Two emails that look the same. The fake one is written with r and n in place of m, and check-payee says stop.](docs/lookalike.png)
+
 **Why install it, when you could just ask Claude?** Because it remembers. Each time you confirm an account by phone, it can save it on your own computer. Months later a changed account is noticed, even if you've lost the old bill. In my test of that case it got 4 of 4 points, and Claude without it got 1 of 4. That was one run each. When the old bills were at hand, both did equally well.
 
 **What it won't do:** tell you that a payment is safe. A changed account always ends in a phone call to a number you already had.
@@ -24,14 +26,24 @@ It needs Claude and Python 3.10 or later. The scripts send nothing anywhere.
 
 ## Install
 
-In Claude Code:
+**Claude Code**
 
 ```
 /plugin marketplace add hemalkanji-cloud/before-you-pay
 /plugin install before-you-pay@before-you-pay
 ```
 
-In Claude on the web or desktop: open your [plugins page](https://claude.ai/customize/plugins), choose **Add**, then **Add marketplace**, and enter `hemalkanji-cloud/before-you-pay`.
+**Claude on the web or desktop:** open your [plugins page](https://claude.ai/customize/plugins), choose **Add**, then **Add marketplace**, and enter `hemalkanji-cloud/before-you-pay`.
+
+**No terminal:** download `check-payee.zip` or `agreed-terms.zip` from the [latest release](https://github.com/hemalkanji-cloud/before-you-pay/releases/latest) and add it to Claude as a skill.
+
+**Other agents** that read skills, such as Codex and Cursor:
+
+```
+npx skills add hemalkanji-cloud/before-you-pay
+```
+
+I tested that this puts the files in place for Codex. I haven't tested how well other agents follow the skills.
 
 Then ask in your own words, for example "Fill in the transfer form for this invoice" or "Write the purchase order from this chat". Claude picks the skill.
 
@@ -77,6 +89,8 @@ Look at the last line again. The fake address has `rn` where the real one has `m
 
 When you confirm an account by phone, Claude can save it in a **supplier book** on your computer. Months later, in a new conversation, a changed account is noticed even if you did not bring the old invoice. The book keeps a fingerprint and the last 4 characters of each account, never the full number.
 
+It also tells you when two suppliers use the same account, and it won't save a lookalike address just because the account was right.
+
 The skill never says that a payment is safe. A thief with a real bank account passes every arithmetic test, so a changed account always ends in a phone call.
 
 ## Does it beat Claude on its own?
@@ -103,8 +117,12 @@ So a strong model already spots most problems when the evidence is in front of i
 - The supplier book lives on one computer. In Claude on the web it does not last from one conversation to the next, so bring an old invoice.
 - What you give Claude is handled under your own Claude plan's privacy terms. The scripts add no other service.
 
+## Test your own AI
+
+The papers I test with are open too. [trade-papers-test](https://github.com/hemalkanji-cloud/trade-papers-test) has 16 sets of made up trade papers with mistakes hidden in them, and the answers.
+
 ## Contributing
 
-The most useful thing you can send is a chat export format that does not parse, or a lookalike domain that slips through, with every name and number changed. See [CONTRIBUTING.md](CONTRIBUTING.md).
+The most useful thing you can send is a chat export format that does not parse, or a lookalike domain that slips through, with every name and number changed. See [CONTRIBUTING.md](CONTRIBUTING.md). For a security problem, see [SECURITY.md](SECURITY.md).
 
 Made by Hemal Kanji, who has worked in procurement and supply chain in Sub Saharan Africa for more than 20 years. [MIT licence](LICENSE).
