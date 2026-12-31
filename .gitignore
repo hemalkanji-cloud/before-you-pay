@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+evals/results/
+# Never commit real papers or chats.
+payee.json
+terms.json
+suppliers.json
+!examples/payee.json
+!examples/terms.json

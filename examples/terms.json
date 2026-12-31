@@ -1,0 +1,23 @@
+{"terms": [
+  {"term": "Quantity", "value": "200 solar pumps, 2 HP", "status": "agreed",
+   "evidence": [{"id": 2, "role": "offer", "from": "Dina (Modelo Agro)", "quote": "We want 200 of the 2 HP solar pumps"},
+                {"id": 3, "role": "accept", "from": "Marco Verde", "quote": "200 un"}],
+   "watch": ["\\b200\\b", "\\bun\\b", "quantidade", "quantity"]},
+  {"term": "Price", "value": "131 EUR each, CIP Santos port", "status": "agreed",
+   "evidence": [{"id": 3, "role": "context", "from": "Marco Verde", "quote": "CIP Santos port"},
+                {"id": 5, "role": "offer", "from": "Marco Verde", "quote": "Melhor preço 131 EUR"},
+                {"id": 6, "role": "accept", "from": "Dina (Modelo Agro)", "quote": "Fechado, 131 EUR"}],
+   "watch": ["eur", "preço", "price", "\\b1[0-9]{2}\\b"]},
+  {"term": "Payment", "value": "50% now, 50% on arrival", "status": "agreed",
+   "evidence": [{"id": 9, "role": "offer", "from": "Marco Verde", "quote": "Pagamento 50% now and 50% on arrival"},
+                {"id": 10, "role": "accept", "from": "Dina (Modelo Agro)", "quote": "Ok 50/50"}],
+   "watch": ["pagamento", "payment", "%", "fatura", "invoice"], "reviewed": [15]},
+  {"term": "Delivery date", "value": "before 20 April", "status": "open",
+   "evidence": [{"id": 7, "role": "offer", "from": "Dina (Modelo Agro)", "quote": "Delivery before 20 April please"},
+                {"id": 8, "role": "reply", "from": "Marco Verde", "quote": "Vou confirmar com a fábrica"}]},
+  {"term": "Warranty", "value": "2 years, then changed to 1 year by the seller", "status": "disputed",
+   "evidence": [{"id": 5, "role": "offer", "from": "Marco Verde", "quote": "2 anos de garantia"},
+                {"id": 6, "role": "accept", "from": "Dina (Modelo Agro)", "quote": "Fechado"},
+                {"id": 13, "role": "change", "from": "Marco Verde", "quote": "a garantia fica em 1 ano"},
+                {"id": 14, "role": "objection", "from": "Dina (Modelo Agro)", "quote": "We said 2 years"}]}
+]}

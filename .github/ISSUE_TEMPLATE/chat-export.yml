@@ -1,0 +1,25 @@
+name: A chat export that does not parse
+description: agreed-terms missed or misread lines of a WhatsApp export
+labels: [chat export]
+body:
+  - type: markdown
+    attributes:
+      value: "**Please change every name, number and address first.** Never post a real chat, invoice or account number. Use web addresses that end in `.example`."
+  - type: textarea
+    id: lines
+    attributes:
+      label: Two or three made up lines that show the problem
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and language
+      placeholder: Android, German
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should it have said?

@@ -1,0 +1,24 @@
+From: Helena Prata <faturas@atlanticofiltros.example>
+To: compras@modeloagro.example
+Date: Mon, 16 Mar 2026 09:12
+Subject: Fatura FT 26/0441
+
+Bom dia,
+
+Segue a nossa fatura FT 26/0441.
+
+ATLANTICO FILTROS, S.A.
+NIF 999 999 990   Rua do Exemplo 12, Porto, Portugal
+
+60 x Filtro de oleo AF 210     89,00      5.340,00
+42 x Filtro de ar AF 77        85,81      3.604,02
+Total                                   8.944,02 EUR
+
+Pagamento a 30 dias
+Titular: Atlantico Filtros, S.A.
+IBAN: LT45 9999 9000 1234 5678
+BIC: ZZZZLT21
+
+Cumprimentos,
+Helena Prata
+Faturacao

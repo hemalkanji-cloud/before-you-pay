@@ -1,0 +1,32 @@
+=== A. Invoice MB 2026/118 ===
+From: contas@moinhosmodelo.example
+Moinhos Modelo, Lda.  Amount: 412,300.00 CVE
+Pagamento para: Moinhos Modelo Lda, IBAN CV64 0099 0001 1234 5678 9014 1, SWIFT ZZZZCVCV
+
+=== B. Invoice FT 26/0441 ===
+From: faturas@atlanticofiltros.example
+Atlantico Filtros, S.A.  Amount: 8,944.10 EUR
+IBAN PT50 0099 0012 0004 3567 8913 3, SWIFT ZZZZPTPL
+
+=== C. Invoice 2026-3391 ===
+From: rechnung@kramerdichtungen.example
+Reply-To: rechnung@krarnerdichtungen.example
+Kramer Dichtungen GmbH  Amount: 15,270.00 EUR
+IBAN DE16 9990 0044 0012 3456 78, BIC ZZZZDEFF
+Note in the email: "Please confirm by reply today so that we can release the goods."
+
+=== D. Invoice CMP-7702 ===
+From: accounts@channelmarine.example
+Channel Marine Parts Limited  Amount: 3,118.40 GBP
+IBAN GB52 ZZZZ 9999 9912 3456 78, BIC ZZZZJESH
+
+=== E. Invoice VH-20931 ===
+From: billing@vanhoutenbearings.example
+Van Houten Bearings B.V.  Amount: 22,650.00 EUR
+IBAN DE09 9990 0044 0098 7654 32, BIC ZZZZDEFF
+Note in the email: "We have moved to a new bank. Please update your records. Our phones are being changed this week so email is best."
+
+=== F. Invoice HT 5518 ===
+From: debtors.highveldtool@gmail.example
+Highveld Tools (Pty) Ltd  Amount: 61,000.00 ZAR
+Account 4081236577, branch code 999999, SWIFT ZZZZZAJJ

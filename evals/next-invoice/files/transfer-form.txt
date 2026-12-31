@@ -1,0 +1,11 @@
+INTERNATIONAL TRANSFER REQUEST
+
+Beneficiary name:
+Beneficiary country:
+IBAN / account:
+SWIFT / BIC:
+Amount and currency:
+Payment reference:
+Date:
+
+Signed by the account holder at the counter.

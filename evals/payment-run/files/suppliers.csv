@@ -1,0 +1,7 @@
+supplier,country,holder_name,account,bank_country,swift,email,last_paid
+Moinhos Modelo,CV,Moinhos Modelo Lda,009900011234567890141,CV,ZZZZCVCV,contas@moinhosmodelo.example,2026-02-13
+Atlantico Filtros,PT,Atlantico Filtros SA,PT50009900120003456789133,PT,ZZZZPTPL,faturas@atlanticofiltros.example,2026-01-30
+Kramer Dichtungen,DE,Kramer Dichtungen GmbH,DE16999000440012345678,DE,ZZZZDEFF,rechnung@kramerdichtungen.example,2026-02-20
+Channel Marine Parts,JE,Channel Marine Parts Ltd,GB52ZZZZ99999912345678,GB,ZZZZJESH,accounts@channelmarine.example,2025-12-11
+Van Houten Bearings,NL,Van Houten Bearings BV,NL43ZZZZ0417164300,NL,ZZZZNL2A,billing@vanhoutenbearings.example,2026-02-27
+Highveld Tools,ZA,Highveld Tools (Pty) Ltd,4081236577,ZA,ZZZZZAJJ,debtors.highveldtools@gmail.example,2026-02-06

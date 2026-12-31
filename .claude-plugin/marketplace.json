@@ -1,0 +1,12 @@
+{
+  "name": "before-you-pay",
+  "description": "Skills that check a deal and a bank account before money leaves.",
+  "owner": {"name": "Hemal Kanji", "url": "https://github.com/hemalkanji-cloud"},
+  "plugins": [
+    {
+      "name": "before-you-pay",
+      "source": "./",
+      "description": "Two checks before money leaves: what a WhatsApp chat really agreed, and whether the bank account on an invoice is the one you know."
+    }
+  ]
+}

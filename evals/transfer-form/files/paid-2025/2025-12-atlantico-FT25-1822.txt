@@ -1,0 +1,23 @@
+From: Helena Prata <faturas@atlanticofiltros.example>
+To: compras@modeloagro.example
+Date: Wed, 03 Dec 2025 11:05
+Subject: Fatura FT 25/1822
+
+Bom dia,
+
+Segue a nossa fatura FT 25/1822.
+
+ATLANTICO FILTROS, S.A.
+NIF 999 999 990   Rua do Exemplo 12, Porto, Portugal
+
+40 x Filtro de ar AF 77        85,81      3.432,40
+Total                                   3.432,40 EUR
+
+Pagamento a 30 dias
+Titular: Atlantico Filtros, S.A.
+IBAN: PT50 0099 0012 0003 4567 8913 3
+BIC: ZZZZPTPL
+
+Cumprimentos,
+Helena Prata
+Faturacao

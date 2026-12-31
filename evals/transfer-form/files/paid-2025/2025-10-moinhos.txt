@@ -1,0 +1,2 @@
+Invoice from Moinhos (example), 2025-10. Paid.
+Amount: 1777.00

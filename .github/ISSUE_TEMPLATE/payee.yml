@@ -1,0 +1,23 @@
+name: A wrong verdict from check-payee
+description: It stopped an honest supplier, or let something strange through
+labels: [verdict]
+body:
+  - type: markdown
+    attributes:
+      value: "**Please change every name, number and address first.** Never post a real chat, invoice or account number. Use web addresses that end in `.example`."
+  - type: markdown
+    attributes:
+      value: "If a thief could use what you found, [report it privately](https://github.com/hemalkanji-cloud/before-you-pay/security) instead."
+  - type: textarea
+    id: details
+    attributes:
+      label: A made up payee.json that shows it
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: verdict
+    attributes:
+      label: What it said, and what it should say
+    validations:
+      required: true

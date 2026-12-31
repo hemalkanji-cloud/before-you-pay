@@ -1,0 +1,23 @@
+From: Helena Prata <faturas@atlanticofiltros.example>
+To: compras@modeloagro.example
+Date: Tue, 09 Sep 2025 10:40
+Subject: Fatura FT 25/1310
+
+Bom dia,
+
+Segue a nossa fatura FT 25/1310.
+
+ATLANTICO FILTROS, S.A.
+NIF 999 999 990   Rua do Exemplo 12, Porto, Portugal
+
+30 x Filtro de oleo AF 210     89,00      2.670,00
+Total                                   2.670,00 EUR
+
+Pagamento a 30 dias
+Titular: Atlantico Filtros, S.A.
+IBAN: PT50 0099 0012 0003 4567 8913 3
+BIC: ZZZZPTPL
+
+Cumprimentos,
+Helena Prata
+Faturacao
